@@ -1,8 +1,7 @@
 {
-  "version": "1.3.9",
+  "version": "1.3.10",
   "date": "2026.12.03",
   "items": [
-    {"type":"FIX","text":{"zh-CN":"聊天预览中支持续传的本机文件下载停滞时，自动重试并从已接收的位置继续（64 MB 以内）。","en-US":"Chat preview downloads resume after a stalled connection for resumable local files up to 64 MB.","ja-JP":"チャットのプレビューからダウンロードする際、再開対応のローカルファイル（64 MB以下）は通信が止まっても受信済みの位置から再開します。"}},
-    {"type":"FIX","text":{"zh-CN":"「完整访问」显式使用 Codex 的无需审批策略，减少继续对话时的一般命令确认。","en-US":"Full Access explicitly uses Codex’s never-ask approval policy for ordinary commands when starting or resuming a conversation.","ja-JP":"「フルアクセス」でCodexの承認ポリシーを明示し、会話の開始時や再開時に通常のコマンドで繰り返し確認される問題を解消しました。"}}
+    {"type":"NEW","text":{"zh-CN":"在右上角显示更新进度，包括百分比、已下载容量，以及等待当前任务完成和重启的状态。","en-US":"The top-right update indicator shows download percentage, bytes received, and when the app is waiting for active tasks or restarting.","ja-JP":"画面右上に更新の進捗率とダウンロード済み容量を表示します。実行中のタスクの完了待ちや再起動の状態も確認できます。"}}
   ]
 }

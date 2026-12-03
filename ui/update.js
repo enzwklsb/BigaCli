@@ -18,8 +18,18 @@ bigaUpdateStyle.textContent=`
 #bigaUpdate footer{padding:12px 20px 18px;display:flex;justify-content:flex-end;gap:8px}
 #bigaUpdate footer button{height:34px;padding:0 12px;font-size:12px;border-radius:6px}
 #bigaUpdateIgnore{background:transparent;border:0;color:var(--muted)}
+.mainhead{position:relative}
+#bigaUpdateProgress{position:absolute;top:calc(100% + 6px);right:14px;z-index:5;display:grid;gap:4px;max-width:calc(100% - 28px);padding:6px 10px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--panel);color:var(--text);font-size:12px;text-align:left}
+#bigaUpdateProgress[hidden]{display:none}
+#bigaUpdateProgress progress{width:100%;height:4px;accent-color:var(--text)}
 `;
 document.head.append(bigaUpdateStyle);
+const bigaUpdateProgress=document.createElement('button');
+bigaUpdateProgress.id='bigaUpdateProgress';bigaUpdateProgress.type='button';bigaUpdateProgress.hidden=true;
+const bigaUpdateProgressText=document.createElement('span'),bigaUpdateProgressBar=document.createElement('progress');
+bigaUpdateProgress.append(bigaUpdateProgressText,bigaUpdateProgressBar);
+document.querySelector('.mainhead').append(bigaUpdateProgress);
+bigaUpdateProgress.onclick=()=>setOverlay(bigaBanner,true);
 const bigaBanner=document.createElement('div');
 bigaBanner.id='bigaUpdate';bigaBanner.className='usageModalBackdrop hidden';
 bigaBanner.innerHTML='<section class="usageModal" role="dialog" aria-modal="true" aria-labelledby="bigaUpdateTitle"><header><div><div class="releaseTitle"><span id="bigaUpdateTitle">BigaCli</span><span class="releaseVersion"></span></div><time></time></div><button id="bigaUpdateClose" type="button">×</button></header><div class="releaseBody"><ul></ul><p id="bigaUpdateStatus" role="status"></p></div><footer><button id="bigaUpdateIgnore" type="button"></button><button id="bigaUpdateInstall" type="button" class="primary"></button></footer></section>';
@@ -45,6 +55,24 @@ function renderBigaUpdate(s){
  $('bigaUpdateInstall').textContent=BigaI18n.t(s.installError?'重试更新':s.error?'检查更新':'立即更新');$('bigaUpdateInstall').disabled=active;$('bigaUpdateInstall').hidden=!available&&!s.error;
  $('bigaUpdateInstall').onclick=()=>bigaStatus(s.error&&!s.installError?'check':'install');
 }
+function renderBigaUpdateProgress(s){
+ const downloading=s.phase==='downloading';
+ const label=({downloading:'正在下载更新，可继续聊天…',waiting:'更新已下载，等待当前任务完成…',restarting:'正在重启，稍后自动恢复…'})[s.phase];
+ bigaUpdateProgress.hidden=!label;
+ if(!label)return;
+ bigaUpdateProgressBar.hidden=!downloading;
+ if(downloading&&Number.isFinite(s.downloadBytes)&&s.downloadBytes>0){
+  const received=Math.max(0,Math.min(s.downloadedBytes||0,s.downloadBytes));
+  bigaUpdateProgressBar.max=s.downloadBytes;
+  bigaUpdateProgressBar.value=received;
+  bigaUpdateProgressText.textContent=`${Math.floor(received/s.downloadBytes*100)}% · ${(received/1048576).toFixed(1)} / ${(s.downloadBytes/1048576).toFixed(1)} MB`;
+  bigaUpdateProgress.setAttribute('aria-label',BigaI18n.t(label)+' '+bigaUpdateProgressText.textContent);
+ }else{
+  bigaUpdateProgressBar.removeAttribute('value');
+  bigaUpdateProgressText.textContent=BigaI18n.t(label);
+  bigaUpdateProgress.removeAttribute('aria-label');
+ }
+}
 async function bigaStatus(action='status'){
  try{
   if(action==='install')$('bigaUpdateInstall').disabled=true;
@@ -53,6 +81,7 @@ async function bigaStatus(action='status'){
   if(s.appId){if(bigaLoadedAppId&&bigaLoadedAppId!==s.appId){location.reload();return}bigaLoadedAppId=s.appId}
   if(bigaInstalling&&!active&&!s.error&&!s.installError){location.reload();return}
   bigaInstalling=active;bigaUpdateState=s;
+  renderBigaUpdateProgress(s);
   if(!s.available&&!active&&!s.installError){setOverlay(bigaBanner,false);if(action==='check')toast(s.error?BigaI18n.t('检查更新失败：')+s.error:BigaI18n.t('已是最新版本'));return}
   renderBigaUpdate(s);
   const version=s.available?.version||'active';
