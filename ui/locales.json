@@ -1,4 +1,8 @@
 {
+  "文件已变更或无法续传，请重新下载。": ["The file changed or cannot be resumed. Start the download again.", "ファイルが変更されたか、再開できません。ダウンロードし直してください。"],
+  "网络长时间未收到数据，请检查连接后重试。": ["No data received for an extended period. Check the connection and try again.", "データを受信できませんでした。接続を確認して再試行してください。"],
+  "正在接收文件，收齐后将保存。": ["Receiving the file. It will be saved when complete.", "ファイルを受信中です。完了後に保存します。"],
+  "连接中断，正在重试下载…": ["Connection interrupted. Retrying download…", "接続が中断されました。ダウンロードを再試行しています…"],
   "尚未收到模型响应。请检查网络或模型容量；若刚切换到新模型，请检查 BigaCli 更新（包含 Codex CLI），确认客户端兼容性。": ["No model response yet. Check connectivity or model capacity. If you just selected a new model, check for a BigaCli update (including Codex CLI) for client compatibility.", "モデルからの応答がまだありません。ネットワークやモデルの混雑状況をご確認ください。新しいモデルに切り替えた場合は、BigaCli（Codex CLIを含む）の更新をご確認ください。"],
   "当前模型容量已满，Codex 正在等待重试。你可以停止任务后换用其他模型，或继续等待。": ["The selected model is at capacity. Codex is waiting to retry. Stop the task to choose another model, or keep waiting.", "選択したモデルが混雑しており、Codexは再試行を待っています。タスクを停止して別のモデルに切り替えるか、そのままお待ちください。"],
   "当前模型容量已满，请稍后重试或换用其他模型。": ["The selected model is at capacity. Try again later or choose another model.", "選択したモデルが混雑しています。時間をおいて再試行するか、別のモデルを選択してください。"],

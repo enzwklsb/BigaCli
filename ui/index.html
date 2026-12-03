@@ -3741,7 +3741,84 @@ const fileOpenButton=document.createElement('button');fileOpenButton.id='filePre
 fileOpenButton.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-3-11h6m-3-3 3 3-3 3"/></svg>';
 $('filePreviewDownload').before(fileOpenButton);
 fileOpenButton.onclick=async()=>{const filePath=fileOpenButton.dataset.path,file=previewFile;if(!filePath||fileOpenButton.disabled)return;fileOpenButton.disabled=true;try{await api('/api/file-open',{method:'POST',body:JSON.stringify({path:filePath})});if(previewFile===file)closeFilePreview();toast(BigaI18n.t('已请求在运行 BigaCli 的电脑上打开。'))}catch(error){toast(BigaI18n.t(error.message))}finally{if(fileOpenButton.dataset.path===filePath)fileOpenButton.disabled=false}};
-$('filePreviewDownload').onclick=()=>{if(previewSourceUrl&&!(previewFile instanceof Blob)){const a=document.createElement('a');a.href=previewSourceUrl;a.download=previewFile.name;a.click();return;}if(fileViewer)return fileViewer.downloadOriginalFile().catch(e=>toast(BigaI18n.t("下载失败：")+e.message));if(previewFile){const url=URL.createObjectURL(previewFile),a=document.createElement('a');a.href=url;a.download=previewFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}};
+function savePreviewDownload(url,name){
+  const link=document.createElement('a');
+  link.href=url;link.download=name;link.click();
+}
+async function receivePreviewDownload(url,onRetry){
+  const chunks=[];
+  const memoryLimit=64*1024*1024;
+  let received=0,total=0,validator='',type='';
+  for(let attempt=0;attempt<4;attempt++){
+    const controller=new AbortController();
+    const requestHeaders=headers();
+    if(received){
+      requestHeaders.set('Range',`bytes=${received}-`);
+      requestHeaders.set('If-Range',validator);
+    }
+    let timer;
+    const waitForData=()=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>controller.abort(),20000);
+    };
+    try{
+      waitForData();
+      const response=await fetch(url,{headers:requestHeaders,signal:controller.signal});
+      if(!received){
+        if(!response.ok)throw new Error(`HTTP ${response.status}`);
+        const size=Number(response.headers.get('Content-Length'));
+        const etag=response.headers.get('ETag');
+        validator=etag&&!etag.startsWith('W/')?etag:response.headers.get('Last-Modified');
+        if(response.status!==200||!size||size>memoryLimit||!validator
+          ||response.headers.get('Accept-Ranges')!=='bytes'||response.headers.has('Content-Encoding'))return null;
+        total=size;
+        type=response.headers.get('Content-Type')||'';
+      }else if(response.status!==206||response.headers.get('Content-Range')!==`bytes ${received}-${total-1}/${total}`){
+        throw new Error(BigaI18n.t('文件已变更或无法续传，请重新下载。'));
+      }
+      const reader=response.body.getReader();
+      while(received<total){
+        waitForData();
+        const {done,value}=await reader.read();
+        if(done)throw new TypeError('Incomplete download');
+        if(received+value.byteLength>total)throw new Error(BigaI18n.t('文件已变更或无法续传，请重新下载。'));
+        received+=value.byteLength;
+        chunks.push(value);
+      }
+      return new Blob(chunks,{type});
+    }catch(error){
+      if(!controller.signal.aborted&&!(error instanceof TypeError))throw error;
+      if(attempt===3)throw new Error(BigaI18n.t('网络长时间未收到数据，请检查连接后重试。'));
+      onRetry();
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }finally{
+      clearTimeout(timer);
+      controller.abort();
+    }
+  }
+}
+let previewDownloadPending=false;
+$('filePreviewDownload').onclick=async()=>{
+  const file=previewFile, url=previewSourceUrl;
+  if(!file||previewDownloadPending)return;
+  previewDownloadPending=true;
+  try{
+    let blob=file instanceof Blob?file:null;
+    if(!blob&&url){
+      if(new URL(url,location.href).origin===location.origin){
+        toast(BigaI18n.t('正在接收文件，收齐后将保存。'));
+        blob=await receivePreviewDownload(url,()=>toast(BigaI18n.t('连接中断，正在重试下载…')));
+      }
+      if(!blob){savePreviewDownload(url,file.name);return}
+    }
+    if(blob){
+      const objectUrl=URL.createObjectURL(blob);
+      savePreviewDownload(objectUrl,file.name);
+      setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+    }
+  }catch(error){toast(BigaI18n.t('下载失败：')+error.message)}
+  finally{previewDownloadPending=false}
+};
 
 $('filePreview').onclick=e=>{if(e.target===$('filePreview'))closeFilePreview()};
 window.addEventListener('popstate',hideFilePreview);

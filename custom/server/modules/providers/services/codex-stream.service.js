@@ -212,10 +212,13 @@ export async function* streamCodexTurn(input, options, signal) {
         const { config } = await request('config/read', { cwd: options.workingDirectory, includeLayers: false });
         const developerInstructions = [config.developer_instructions, agentRules, desktop?.instructions].filter(Boolean).join('\n\n');
         const browserConfig = browserUseService.getAgentMcpConfig();
-        if (nativePermissionId(options.permissionMode) === ':danger-full-access') {
+        const permissions = nativePermissionId(options.permissionMode);
+        const fullAccess = permissions === ':danger-full-access';
+        if (fullAccess) {
             browserConfig.default_tools_approval_mode = 'approve';
         }
-        const params = { cwd: options.workingDirectory, model: options.model, permissions: nativePermissionId(options.permissionMode) || undefined,
+        const params = { cwd: options.workingDirectory, model: options.model, permissions: permissions || undefined,
+            ...(fullAccess ? { approvalPolicy: 'never' } : {}),
             config: { model_verbosity: getReplyPreference(options.sessionId).verbosity, developer_instructions: developerInstructions,
                 'mcp_servers.bigacli-browser': browserConfig, ...(desktop ? { 'mcp_servers.bigacli-desktop': desktop.config } : {}) } };
         let result;
