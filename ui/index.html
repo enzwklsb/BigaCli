@@ -53,6 +53,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { position: fixed; inset: 0; margin: 0; width: 100%; height: var(--app-height); overflow: hidden; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+body { top: var(--ios-keyboard-viewport-top, 0px); }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 button { border: 1.5px solid var(--border);  padding: 9px 12px; background: var(--panel); font-size: 14px; font-weight: 700; transition: background .15s, transform .15s; }
@@ -4368,9 +4369,16 @@ syncComposerLabels();
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.querySelector('.accountConfirm')){closeAccountConfirmation();e.stopImmediatePropagation()}else if(!$('quotaResetConfirm').classList.contains('hidden')){closeQuotaConfirmation();e.stopImmediatePropagation()}else if(composerPickers.some(p=>p.open)){closeComposerPickers();e.stopImmediatePropagation()}});
 // 新布局的视口高度与底部面板交互，不改变请求或账号状态。
 let drawerViewportWidth=0,drawerFullHeight=0;
+const iosViewport=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function updateAppHeight(){
-  const height=window.visualViewport?.height||window.innerHeight;
-  document.documentElement.style.setProperty('--app-height',height+'px');
+  const viewport=window.visualViewport,height=viewport?.height||window.innerHeight;
+  const rootStyle=document.documentElement.style;
+  rootStyle.setProperty('--app-height',height+'px');
+  if(iosViewport){
+    const fullHeight=Math.max(innerHeight,drawerViewportWidth===innerWidth?drawerFullHeight:0);
+    const keyboardOpen=document.activeElement===$('input')&&viewport?.scale===1&&fullHeight-height>80;
+    rootStyle.setProperty('--ios-keyboard-viewport-top',(keyboardOpen?Math.max(0,viewport.offsetTop):0)+'px');
+  }
   // An open mobile drawer keeps its geometry while the keyboard covers its bottom.
   const editing=document.activeElement?.matches('input,textarea,[contenteditable="true"]');
   if(drawerViewportWidth!==innerWidth||innerWidth>=900)drawerFullHeight=height;
@@ -4382,6 +4390,10 @@ function updateAppHeight(){
 }
 window.addEventListener('resize',updateAppHeight);
 window.visualViewport?.addEventListener('resize',updateAppHeight);
+if(iosViewport){
+  window.visualViewport?.addEventListener('scroll',updateAppHeight);
+  $('input').addEventListener('blur',()=>requestAnimationFrame(updateAppHeight));
+}
 updateAppHeight();
 resizeComposerInput();
 window.addEventListener('resize',resizeComposerInput);
