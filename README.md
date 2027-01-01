@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
+[1.4.0 中文使用手册 · 手机连接、Agent 群聊、文件与远程桌面](https://github.com/enzwklsb/BigaCli/blob/main/docs/USER_GUIDE.zh-CN.md)
+
 ### Switch accounts. Continue the same task.
 
 A mobile-friendly Codex workspace. Keep the conversation and continue your task with another signed-in account that has available quota.
