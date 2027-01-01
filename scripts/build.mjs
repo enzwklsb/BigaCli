@@ -21,6 +21,7 @@ fs.cpSync(desktopVendor,path.join(out,'dist-server/server/modules/desktop-use/ve
 fs.copyFileSync('docs/BIGACLI_AGENT_RULES.md',path.join(out,'dist-server/server/modules/bigacli/BIGACLI_AGENT_RULES.md'));
 fs.copyFileSync('cloudcli/package.json',path.join(out,'package.json'));
 fs.cpSync('ui/vendor',path.join(out,'dist/vendor'),{recursive:true});
+fs.copyFileSync('ui/groups.js',path.join(out,'dist/groups.js'));
 fs.copyFileSync('ui/preview-ui.js',path.join(out,'dist/preview-ui.js'));
 fs.copyFileSync('ui/remote-desktop.js',path.join(out,'dist/remote-desktop.js'));
 fs.writeFileSync(path.join(out,'dist/i18n.js'),'window.BIGA_TRANSLATIONS='+fs.readFileSync('ui/locales.json','utf8')+';\n'+fs.readFileSync('ui/i18n.js','utf8'));

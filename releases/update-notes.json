@@ -1,7 +1,30 @@
 {
-  "version": "1.3.11",
-  "date": "2026.12.15",
+  "version": "1.4.0",
+  "date": "2027.01.02",
   "items": [
-    {"type":"FIX","text":{"zh-CN":"修复 iPhone 打开软键盘时，聊天输入框上移过多的问题。","en-US":"Fix the chat composer moving too far up when the iPhone keyboard opens.","ja-JP":"iPhoneでキーボードを開くと、チャットの入力欄が上に移動しすぎる問題を修正しました。"}}
+    {
+      "type": "NEW",
+      "text": {
+        "zh-CN": "从任务栏新建群聊，邀请已有对话，按需 @ 成员分工、交接和验收。",
+        "en-US": "Create a group from Tasks, invite existing conversations, and mention members to delegate and review work.",
+        "ja-JP": "タスクからグループを作成し、既存の会話を招待して、メンションで作業の依頼や引き継ぎ、レビューができます。"
+      }
+    },
+    {
+      "type": "NEW",
+      "text": {
+        "zh-CN": "手机和平板连接电脑桌面后，点键盘图标即可输入文字。",
+        "en-US": "Tap the keyboard icon to type on a connected desktop from a phone or tablet.",
+        "ja-JP": "スマートフォンやタブレットからPCに接続し、キーボードアイコンをタップして文字を入力できます。"
+      }
+    },
+    {
+      "type": "OPT",
+      "text": {
+        "zh-CN": "优化群聊输入框、iOS 横屏键盘布局、大文件上传和深色模式下的账号弹窗。",
+        "en-US": "Improved the group composer, iOS landscape keyboard layout, large uploads and dark mode account dialogs.",
+        "ja-JP": "グループの入力欄、iOSの横向きキーボード表示、大容量ファイルのアップロード、ダークモードのアカウント画面を改善しました。"
+      }
+    }
   ]
 }

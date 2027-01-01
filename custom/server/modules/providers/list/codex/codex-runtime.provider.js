@@ -12,6 +12,7 @@
  * - isCodexSessionActive(sessionId) - Check if a session is running
  * - getActiveCodexSessions() - List all active sessions
  */
+import { groupTurn } from '../../../bigacli/group-tools.js';
 import { streamCodexTurn, codexStreamPermissions } from '../../services/codex-stream.service.js';
 import { captureInterruptedPart, saveInterruptedReplies } from '../../services/codex-interrupted.service.js';
 import { recordAccountLimit } from '../../services/codex-recovery.service.js';
@@ -183,13 +184,15 @@ function transformCodexEvent(event) {
  * @param {WebSocket|object} ws - WebSocket connection or response writer
  */
 export async function queryCodex(command, options = {}, ws, context) {
+    const group = options[groupTurn];
     const { sessionId, sessionSummary, cwd, projectPath, model, effort, images, files, permissionMode } = options;
     const accountConfig = getSessionCodexAccountConfig(sessionId);
     const accountId = options.codexAccountId || accountConfig.currentAccountId;
     // Callers pass the stable app session id; the SDK resumes threads with the
     // provider-native id recorded on the session row.
     const providerSessionId = context.resolveProviderSessionId(sessionId);
-    const resolvedModel = await context.resolveResumeModel(sessionId, model);
+    // A per-group override must not replace the session's saved private model.
+    const resolvedModel = group && model ? model : await context.resolveResumeModel(sessionId, model);
     const workingDirectory = cwd || projectPath || process.cwd();
     let codex;
     let thread;
@@ -199,6 +202,7 @@ export async function queryCodex(command, options = {}, ws, context) {
     let sessionCreatedSent = false;
     let terminalFailure = null;
     const abortController = new AbortController();
+    if (group) group.job.hard = () => abortController.abort();
     const interruptedParts = new Map();
     // Session-map key: the app session id when the caller supplied one, else
     // the provider-native thread id once captured (legacy/direct API callers).
@@ -251,7 +255,7 @@ export async function queryCodex(command, options = {}, ws, context) {
                 codex,
                 status: 'running',
                 abortController,
-                saveInterrupted: () => saveInterruptedReplies(sessionKey(), capturedSessionId, interruptedParts),
+                saveInterrupted: group ? undefined : () => saveInterruptedReplies(sessionKey(), capturedSessionId, interruptedParts),
                 startedAt: new Date().toISOString()
             });
         };
@@ -265,7 +269,7 @@ export async function queryCodex(command, options = {}, ws, context) {
             ? buildCodexInputItems(promptWithFiles, images, workingDirectory)
             : promptWithFiles;
         const events = streamCodexTurn(turnInput, {
-            ...threadOptions, env: codex.env, threadId: providerSessionId, sessionId,
+            ...threadOptions, group, env: codex.env, threadId: providerSessionId, sessionId,
             handoff,
             transcriptPath: handoff ? sessionsDb.getSessionById(sessionId)?.jsonl_path : undefined,
             onThreadReady: async result => {
@@ -327,7 +331,7 @@ export async function queryCodex(command, options = {}, ws, context) {
             }
             const isLimitFailure = event.type === 'turn.failed' && isUsageLimitError(event.error);
             if (isLimitFailure && !abortController.signal.aborted) {
-                recordAccountLimit(sessionId, ws?.userId, accountId, options);
+                if (!group) recordAccountLimit(sessionId, ws?.userId, accountId, options);
                 sendMessage(ws, createNormalizedMessage({ kind: 'account_limit', content: '当前 Codex 账号额度已耗尽。', accountId, sessionId: capturedSessionId || sessionId || null, provider: 'codex' }));
             }
             else {
@@ -392,7 +396,7 @@ export async function queryCodex(command, options = {}, ws, context) {
             // Do not run a second "installed" gate here because it can mask the real failure.
             const errorContent = error instanceof Error ? error.message : String(error);
             if (isUsageLimitError(error)) {
-                recordAccountLimit(sessionId, ws?.userId, accountId, options);
+                if (!group) recordAccountLimit(sessionId, ws?.userId, accountId, options);
                 sendMessage(ws, createNormalizedMessage({ kind: 'account_limit', content: '当前 Codex 账号额度已耗尽。', accountId, sessionId: capturedSessionId || sessionId || null, provider: 'codex' }));
             } else {
                 sendMessage(ws, createNormalizedMessage({ kind: 'error', content: errorContent, sessionId: capturedSessionId || sessionId || null, provider: 'codex' }));

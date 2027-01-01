@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { groupTurn } from '../../bigacli/group-tools.js';
 import { isRegisteredLocalAttachment } from '../../../shared/local-attachments.js';
 import { prepareQueueSend } from '../../scheduled-messages/services/queued-message.service.js';
 import { recoveryState, cancelRecovery, isRecoverySwitching } from '../../providers/services/codex-recovery.service.js';
@@ -166,7 +167,12 @@ async function dispatchRun(ws, userId, sessionId, session, data, dependencies, e
     let resolveSettled;
     run.settled=new Promise(resolve=>{resolveSettled=resolve});
     const originalSend=run.writer.send.bind(run.writer);
-    run.writer.send=message=>originalSend(message.kind==='complete'&&run.abortRequested?{...message,exitCode:0,aborted:true}:message);
+    run.isGroupTurn=Boolean(data.options?.[groupTurn]);
+    run.writer.send=message=>{
+        // Preserve lifecycle and permission prompts without replaying group work in private chat.
+        if(run.isGroupTurn&&!['session_created','permission_request','complete','account_limit','account_handoff'].includes(message.kind))return;
+        return originalSend(message.kind==='complete'&&run.abortRequested?{...message,exitCode:0,aborted:true}:message);
+    };
     if (session.provider === 'codex') cancelRecovery(sessionId);
     const clientOptions = (data.options ?? {});
     const command = typeof data.content === 'string' ? data.content : '';
@@ -188,7 +194,7 @@ async function dispatchRun(ws, userId, sessionId, session, data, dependencies, e
     const uniqueAttachments = verifiedAttachments.filter((descriptor, index, all) => all.findIndex((candidate) => candidate.path === descriptor.path) === index);
     for (const client of connectedClients) {
         if (client !== ws && client.bigaUserId === userId && client.bigaSessions?.has(sessionId)) chatRunRegistry.attachConnection(sessionId, client);
-        if (client === ws || client.bigaUserId === userId && client.bigaSessions?.has(sessionId)) sendJson(client, { kind: 'chat_run_started', sessionId, runStartedAt: run.startedAt });
+        if (client === ws || client.bigaUserId === userId && client.bigaSessions?.has(sessionId)) sendJson(client, { kind: 'chat_run_started', sessionId, runStartedAt: run.startedAt, isGroupTurn:run.isGroupTurn });
     }
     if (!beforeRun) {
         completeQueueSend();
@@ -394,7 +400,7 @@ function handleChatSubscribe(ws, data, dependencies) {
         const pendingPermissions = dependencies.runtime.getPendingApprovalsForSession(sessionId);
         sendJson(ws, {
             kind: 'chat_subscribed',
-            sessionId,
+            sessionId, isGroupTurn: isProcessing && !!run?.isGroupTurn,
             isProcessing,
             lastSeq: run?.lastSeq ?? 0,
             runStartedAt: run?.startedAt ?? null,

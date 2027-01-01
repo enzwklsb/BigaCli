@@ -57,13 +57,23 @@ export class CodexSessionSynchronizer {
      * Extracts session metadata from one Codex JSONL session file.
      */
     async processSessionFile(filePath, nameMap) {
-        let parsed;
+        let parsed, emptyForkParent;
         for await (const line of readCodexTranscriptFileLines(filePath)) {
             if (!line.trim()) continue;
             let row; try { row = JSON.parse(line); } catch { continue; }
+            // A failed BigaCli handoff can leave just metadata and settings.
+            if (parsed) {
+                if (row.type === 'event_msg' && row.payload?.type === 'thread_settings_applied') continue;
+                emptyForkParent = undefined;
+                break;
+            }
             const payload = row.type === 'session_meta' && row.payload;
             if (typeof payload?.id !== 'string' || typeof payload?.cwd !== 'string') continue;
             parsed = { sessionId: payload.id, projectPath: payload.cwd, isSubagent: this.isSubagentSessionMeta(payload) };
+            if (payload.originator === 'bigacli' && payload.forked_from_id && !nameMap.has(payload.id)) {
+                emptyForkParent = payload.forked_from_id;
+                continue;
+            }
             break;
         }
         if (!parsed || parsed.isSubagent) {
@@ -83,6 +93,14 @@ export class CodexSessionSynchronizer {
             ?? sessionsDb.getSessionById(parsed.sessionId);
         if (existingSession?.isArchived) return null;
         const existingSessionName = existingSession?.custom_name;
+        if (emptyForkParent && !existingSession) return null;
+        if (emptyForkParent && existingSession.session_id === parsed.sessionId
+            && existingSession.provider_session_id === parsed.sessionId
+            && existingSessionName === 'Untitled Codex Session'
+            && sessionsDb.isProviderSessionSuperseded(emptyForkParent, this.provider)) {
+            sessionsDb.updateSessionIsArchived(parsed.sessionId, true);
+            return null;
+        }
         if (existingSessionName && existingSessionName !== 'Untitled Codex Session') {
             return {
                 ...parsed,

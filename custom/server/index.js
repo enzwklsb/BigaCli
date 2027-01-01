@@ -29,6 +29,7 @@ import { userRoutes } from './modules/user/index.js';
 import { getPluginPort, pluginsRoutes, startEnabledPluginServers, stopAllPlugins, } from './modules/plugins/index.js';
 import providerRoutes from './modules/providers/provider.routes.js';
 import { voiceRoutes } from './modules/voice/index.js';
+import { initializeGroups } from './modules/bigacli/groups.routes.js';
 import { closeScheduledMessageDispatcher, initializeScheduledMessageDispatcher, scheduledMessagesRoutes, } from './modules/scheduled-messages/index.js';
 import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import { assetsRoutes } from './modules/assets/index.js';
@@ -64,7 +65,7 @@ const systemRoutes = createSystemModule({
 });
 console.log('SERVER_PORT from env:', process.env.SERVER_PORT);
 const app = express();
-const server = http.createServer(app);
+const server = http.createServer({ requestTimeout: 30 * 60 * 1000 }, app);
 const queryClaude = providerRuntimeService.getRunner('claude');
 const queryCursor = providerRuntimeService.getRunner('cursor');
 const queryCodex = providerRuntimeService.getRunner('codex');
@@ -328,6 +329,7 @@ async function startServer() {
             // Sends anything that came due while the server was not running,
             // then keeps polling.
             initializeScheduledMessageDispatcher(providerRuntimeService);
+            initializeGroups(providerRuntimeService);
             // Start server-side plugin processes for enabled plugins
             startEnabledPluginServers().catch(err => {
                 console.error('[Plugins] Error during startup:', err.message);

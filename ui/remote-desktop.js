@@ -1,4 +1,5 @@
 // User-operated screen sharing, separate from the Agent's desktop tools.
+import desktopKeysyms from '/api/remote-desktop/novnc/core/input/keysymdef.js';
 const t=(key)=>window.BigaI18n.t(key);
 // Device type, not viewport width: include desktop-mode iPads, exclude touch PCs.
 const desktopUserAgent=navigator.userAgent;
@@ -12,11 +13,42 @@ style.textContent=`#remoteDesktopNotice{position:fixed;bottom:150px;left:50%;tra
 document.head.append(style);
 style.textContent+='#remoteDesktopButton[hidden]{display:none}';
 style.textContent+='#remoteDesktopScreen{min-width:0;overflow:hidden}#remoteDesktopScreen,#remoteDesktopScreen *{touch-action:none;overscroll-behavior:contain}';
+style.textContent+='#remoteDesktopKeyboard{box-sizing:border-box;width:calc(100% - 24px);margin:0 12px 8px;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--border-subtle);border-radius:8px;padding:6px;resize:none}#remoteDesktopKeyboardButton{margin-inline-start:auto;padding:8px;background:transparent;border:0}#remoteDesktopKeyboardButton svg{display:block}';
 const panel=document.createElement('div');panel.id='remoteDesktopPanel';panel.className='usageModalBackdrop';panel.hidden=true;
-panel.innerHTML='<section class="usageModal" role="dialog" aria-modal="true" aria-labelledby="remoteDesktopTitle"><div class="conversationFilesHead"><span id="remoteDesktopTitle"></span></div><p id="remoteDesktopStatus" role="status"></p><div id="remoteDesktopSetup"><p id="remoteDesktopHelp"></p><button id="remoteDesktopEnable" type="button"></button></div><div id="remoteDesktopScreen"></div></section>';
+panel.innerHTML='<section class="usageModal" role="dialog" aria-modal="true" aria-labelledby="remoteDesktopTitle"><div class="conversationFilesHead"><span id="remoteDesktopTitle"></span><button id="remoteDesktopKeyboardButton" type="button" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg></button></div><textarea id="remoteDesktopKeyboard" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" hidden></textarea><p id="remoteDesktopStatus" role="status"></p><div id="remoteDesktopSetup"><p id="remoteDesktopHelp"></p><button id="remoteDesktopEnable" type="button"></button></div><div id="remoteDesktopScreen"></div></section>';
 const notice=document.createElement('button');notice.id='remoteDesktopNotice';notice.hidden=true;notice.type='button';
 document.body.append(panel,notice);
-const el=id=>document.getElementById(id);let rfb=null,epoch=0,lastAttention=false,status=null,connecting=false,failed=false;
+const el=id=>document.getElementById(id);let rfb=null,epoch=0,status=null,connecting=false,failed=false;
+const keyboardButton=el('remoteDesktopKeyboardButton'), keyboard=el('remoteDesktopKeyboard');
+const editingKeys={Backspace:0xff08,Tab:0xff09,Enter:0xff0d,Delete:0xffff,ArrowLeft:0xff51,ArrowUp:0xff52,ArrowRight:0xff53,ArrowDown:0xff54};
+function sendKeyboardKey(keysym){if(!keyboardButton.hidden)rfb?.sendKey(keysym);}
+function resetKeyboard(){keyboard.value='\u200b';keyboard.setSelectionRange(1,1);}
+function flushKeyboard(event){
+ if(!keyboard.value&&event?.inputType==='deleteContentBackward')sendKeyboardKey(editingKeys.Backspace);
+ for(const char of keyboard.value.replace(/^\u200b/,''))sendKeyboardKey(char==='\n'?editingKeys.Enter:desktopKeysyms.lookup(char.codePointAt(0)));
+ resetKeyboard();
+}
+keyboardButton.onclick=()=>{keyboard.hidden=false;keyboard.focus({preventScroll:true});resetKeyboard();};
+keyboard.onblur=()=>{keyboard.hidden=true;keyboard.value='';};
+keyboard.oninput=event=>{if(!event.isComposing)flushKeyboard(event);};
+keyboard.oncompositionend=()=>setTimeout(()=>{if(!keyboard.hidden)flushKeyboard();},0);
+keyboard.onbeforeinput=event=>{
+ if(!event.isComposing&&event.cancelable&&event.inputType==='deleteContentBackward'){event.preventDefault();sendKeyboardKey(editingKeys.Backspace);}
+};
+keyboard.onkeydown=event=>{
+ if(event.isComposing||event.keyCode===229||!Object.hasOwn(editingKeys,event.key))return;
+ event.preventDefault();sendKeyboardKey(editingKeys[event.key]);
+};
+function hideKeyboard(){keyboardButton.hidden=true;keyboard.blur();keyboard.hidden=true;keyboard.value='';}
+function fitKeyboardViewport(){
+ const viewport=window.visualViewport;
+ panel.style.top=!keyboard.hidden&&viewport?viewport.offsetTop+'px':'';
+ panel.style.height=!keyboard.hidden&&viewport?viewport.height+'px':'';
+}
+keyboard.addEventListener('focus',fitKeyboardViewport);
+keyboard.addEventListener('blur',fitKeyboardViewport);
+window.visualViewport?.addEventListener('resize',fitKeyboardViewport);
+window.visualViewport?.addEventListener('scroll',fitKeyboardViewport);
 function label(id,key){el(id).textContent=t(key);if(id==='remoteDesktopStatus')el(id).hidden=false}
 function enableLocalGestures(client){
  // noVNC 1.7.0's display scale also maps pointer coordinates back to the desktop.
@@ -62,8 +94,16 @@ async function request(route,method='GET'){
  const response=await fetch('/api/remote-desktop/'+route,{method,headers:method==='POST'?{'Content-Type':'application/json'}:undefined,body:method==='POST'?'{}':undefined});
  const value=await response.json();if(!response.ok)throw Error(t(value.error||'电脑画面连接失败，请重试。'));return value;
 }
-function disconnect(){epoch++;connecting=false;failed=false;rfb?.disconnect();rfb=null;el('remoteDesktopScreen').replaceChildren()}
-function close(){panel.hidden=true;disconnect();notice.hidden=!status?.needsAttention;el('remoteDesktopButton').focus()}
+function disconnect(){hideKeyboard();epoch++;connecting=false;failed=false;rfb?.disconnect();rfb=null;el('remoteDesktopScreen').replaceChildren()}
+const seenKey='biga.desktop.seen';
+let seen=[];
+try{seen=JSON.parse(localStorage.getItem(seenKey)||'[]')}catch{}
+function remember(ids){
+ if(JSON.stringify(seen)===JSON.stringify(ids))return;
+ seen=ids;
+ try{localStorage.setItem(seenKey,JSON.stringify(ids))}catch{}
+}
+function close(){panel.hidden=true;disconnect();notice.hidden=true;el('remoteDesktopButton').focus()}
 async function connect(){
  if(!desktopAvailable)return;
  if(connecting||rfb||failed)return;const current=++epoch;connecting=true;label('remoteDesktopStatus','正在连接电脑画面…');
@@ -74,8 +114,8 @@ async function connect(){
   rfb=new RFB(el('remoteDesktopScreen'),url.href,{credentials:{password:credentials.password}});
   rfb.scaleViewport=true;rfb.resizeSession=false;rfb.showDotCursor=true;rfb.background='transparent';
   enableLocalGestures(rfb);
-  rfb.addEventListener('connect',()=>{if(current===epoch){label('remoteDesktopStatus','已连接，可直接点击电脑画面。');el('remoteDesktopStatus').hidden=true}});
-  rfb.addEventListener('disconnect',()=>{if(current===epoch){rfb=null;failed=true;el('remoteDesktopScreen').replaceChildren();label('remoteDesktopStatus','连接已断开，请关闭电脑桌面后重新打开。')}});
+  rfb.addEventListener('connect',()=>{if(current===epoch){label('remoteDesktopStatus','已连接，可直接点击电脑画面。');el('remoteDesktopStatus').hidden=true;keyboardButton.hidden=false}});
+  rfb.addEventListener('disconnect',()=>{if(current===epoch){hideKeyboard();rfb=null;failed=true;el('remoteDesktopScreen').replaceChildren();label('remoteDesktopStatus','连接已断开，请关闭电脑桌面后重新打开。')}});
   rfb.addEventListener('securityfailure',()=>{if(current===epoch)label('remoteDesktopStatus','电脑画面连接失败，请重试。')});
  }catch(error){if(current===epoch){failed=true;el('remoteDesktopStatus').textContent=error.message}}
  finally{if(current===epoch)connecting=false}
@@ -83,6 +123,9 @@ async function connect(){
 function render(){
  el('remoteDesktopStatus').hidden=!!rfb&&rfb._rfbConnectionState==='connected'&&!status?.error&&!status?.operation;
  label('remoteDesktopTitle','电脑桌面');
+ keyboardButton.title=t('键盘');
+ keyboardButton.setAttribute('aria-label',keyboardButton.title);
+ keyboard.setAttribute('aria-label',t('键盘'));
  label('remoteDesktopHelp','首次启用需在电脑端允许一次 Windows 授权。之后可在这里查看和点击授权弹窗。小型桌面服务随 Windows 启动，仅监听本机，不改变 Agent 权限。');
  el('remoteDesktopSetup').hidden=!!status?.installed&&!status?.error;
  const operationLabel=status?.needsAttention?'正在等待电脑端授权。':'正在启用电脑桌面，请稍候。';
@@ -99,14 +142,14 @@ async function refresh(){
  try{
   status=await request('status');
   if(document.hidden)return;
-  const attention=status.needsAttention===true;
-  notice.hidden=!attention||!panel.hidden;
-  if(attention&&!lastAttention&&status.installed&&panel.hidden)open();
-  lastAttention=attention;
+  const ids=status.attentionIds||[];
+  remember(panel.hidden?ids.filter(id=>seen.includes(id)):ids);
+  notice.hidden=!panel.hidden||ids.length===seen.length;
+  if(!notice.hidden&&status.installed){open();return}
   if(!panel.hidden){render();if(status.installed&&!status.operation&&!status.error)await connect()}
  }catch(error){if(!panel.hidden)el('remoteDesktopStatus').textContent=error.message}
 }
-function open(){if(!desktopAvailable)return;panel.hidden=false;notice.hidden=true;render();void refresh()}
+function open(){if(!desktopAvailable)return;panel.hidden=false;notice.hidden=true;remember(status?.attentionIds||[]);render();void refresh()}
 window.BigaDesktop={open,available:desktopAvailable};
 el('remoteDesktopButton').onclick=open;notice.onclick=open;
 panel.addEventListener('click',event=>{if(event.target===panel)close()});

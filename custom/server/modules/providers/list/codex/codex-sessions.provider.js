@@ -1,6 +1,7 @@
 import { mergeInterruptedReplies } from '../../services/codex-interrupted.service.js';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { privateTranscriptFilter } from '../../../bigacli/group-transcript.js';
 import { readCodexTranscriptLines } from '../../services/codex-transcript.service.js';
 import { codexTranscriptKey } from '../../services/codex-history-files.service.js';
 import { sessionsDb } from '../../../../modules/database/index.js';
@@ -972,6 +973,7 @@ async function getCodexSessionMessages(sessionId) {
     /** Turns whose prompt already carries the anchor, so only the first does. */
     const anchoredTurnIds = new Set();
     let pendingUserRecord = null;
+    const visibleInPrivate = privateTranscriptFilter();
     const rl = readCodexTranscriptLines(sessionFilePath);
     /** Emits a tool_result row unless the call already produced one. */
     const pushToolResult = (callId, timestamp, output, isError) => {
@@ -1019,6 +1021,7 @@ async function getCodexSessionMessages(sessionId) {
         // that produce no transcript entry of their own, and each of those
         // branches ends in a `continue`.
         turns.observe(entry.type, payload);
+        if (!visibleInPrivate(entry)) continue;
         // ── event_msg ──────────────────────────────────────────────────────────
         if (entry.type === 'event_msg') {
             if (payload.type === 'token_count' && payload.info) {

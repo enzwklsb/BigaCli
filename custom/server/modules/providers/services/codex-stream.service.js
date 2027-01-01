@@ -82,6 +82,7 @@ export async function* streamCodexTurn(input, options, signal) {
     const lines = createInterface({ input: proc.stdout });
     const pending = new Map(), queue = [], ownedApprovals = new Set();
     const messagePhases = new Map();
+    const group = options.group;
     let nextId = 0, wake, failure, closed = false, finished = false, stderr = '', threadId = options.threadId, turnId, tokenUsage, lastError;
     let responseNoticeTimer, receivedProgress = false, requestNoticeVisible = false;
     const push = event => { queue.push(event); wake?.(); wake = null; };
@@ -141,7 +142,9 @@ export async function* streamCodexTurn(input, options, signal) {
                     if (desktopApproval && decision.allow) desktop?.grant();
                     send({ id: m.id, result: nativeMcpApproval || desktopApproval ? { action: decision.allow ? 'accept' : 'decline', content: decision.allow ? (nativeMcpApproval ? {} : { allow: true }) : null } : permissionGrant ? { permissions: decision.allow ? p.permissions : {}, scope: 'turn' } : { decision: decision.allow ? 'accept' : 'decline' } });
                     approvals.delete(requestId); ownedApprovals.delete(requestId);
+                    if (group) group.job.permissionPending=ownedApprovals.size>0;
                 } });
+                if (group) group.job.permissionPending=true;
                 message({ kind: 'permission_request', requestId, toolName: approvals.get(requestId).toolName, input: approvalInput });
             } else send({ id: m.id, error: { code: -32601, message: `Unsupported client request: ${m.method}` } });
             return;
@@ -167,6 +170,7 @@ export async function* streamCodexTurn(input, options, signal) {
             return;
         }
         if (m.method === 'item/started') {
+            if (group && ['commandExecution','fileChange','mcpToolCall'].includes(p.item?.type)) group.job.onActivity([p.item.type, String(p.item.tool || p.item.command || '').slice(0,100)]);
             const activity = activityFromItem(p.item);
             if (activity) { message({ kind: 'activity_start', ...activity }); return; }
         }
@@ -182,6 +186,7 @@ export async function* streamCodexTurn(input, options, signal) {
             const item = p.item; if (!item) return;
             if (['agentMessage', 'reasoning', 'plan'].includes(item.type)) {
                 const content = item.type === 'reasoning' ? (item.summary || []).join('\n\n') : (item.text || '');
+                if (group && item.type==='agentMessage' && (item.phase ?? messagePhases.get(item.id))!=='commentary') group.job.answer=content;
                 message({ kind: 'stream_end', itemId: item.id, messageKind: item.type === 'reasoning' ? 'thinking' : item.type === 'plan' ? 'plan' : 'text', content, phase: item.phase ?? messagePhases.get(item.id) ?? null });
                 messagePhases.delete(item.id); return;
             }
@@ -191,6 +196,11 @@ export async function* streamCodexTurn(input, options, signal) {
         }
         if (m.method === 'turn/completed') {
             finished = true;
+            if (group) {
+                group.job.finished = p.turn?.status==='completed';
+                group.job.finishedNormally = group.job.finished && !group.job.stopping;
+                if (p.turn?.status==='failed') group.job.failure=errorValue(p.turn.error || lastError).message;
+            }
             if (p.turn?.status === 'failed') push({ type: 'turn.failed', error: errorValue(p.turn.error || lastError) });
             else {
                 const total = tokenUsage?.total;
@@ -210,7 +220,7 @@ export async function* streamCodexTurn(input, options, signal) {
         await request('initialize', { clientInfo: { name: 'bigacli', title: 'BigaCli', version: '0.2.0' }, capabilities: { experimentalApi: true } });
         send({ method: 'initialized' });
         const { config } = await request('config/read', { cwd: options.workingDirectory, includeLayers: false });
-        const developerInstructions = [config.developer_instructions, agentRules, desktop?.instructions].filter(Boolean).join('\n\n');
+        const developerInstructions = [config.developer_instructions, agentRules, desktop?.instructions, group?.instructions].filter(Boolean).join('\n\n');
         const browserConfig = browserUseService.getAgentMcpConfig();
         const permissions = nativePermissionId(options.permissionMode);
         const fullAccess = permissions === ':danger-full-access';
@@ -220,7 +230,7 @@ export async function* streamCodexTurn(input, options, signal) {
         const params = { cwd: options.workingDirectory, model: options.model, permissions: permissions || undefined,
             ...(fullAccess ? { approvalPolicy: 'never' } : {}),
             config: { model_verbosity: getReplyPreference(options.sessionId).verbosity, developer_instructions: developerInstructions,
-                'mcp_servers.bigacli-browser': browserConfig, ...(desktop ? { 'mcp_servers.bigacli-desktop': desktop.config } : {}) } };
+                ...(group ? { 'mcp_servers.bigacli-group': group.config } : {}), 'mcp_servers.bigacli-browser': browserConfig, ...(desktop ? { 'mcp_servers.bigacli-desktop': desktop.config } : {}) } };
         let result;
         if (options.handoff) {
             try {
@@ -251,12 +261,18 @@ export async function* streamCodexTurn(input, options, signal) {
             requestNoticeVisible = true;
             message({ kind: 'request_wait', text: firstResponseWaitText });
         }, 60000);
+        if (group?.job.stopping) return;
         const started = await request('turn/start', { threadId, input: userInput, serviceTierForTurn: options.serviceTier || 'default', ...(options.modelReasoningEffort ? { effort: options.modelReasoningEffort } : {}), summary: 'auto' });
         turnId ||= started.turn?.id;
         activeTurns.set(options.sessionId, input => {
             if (finished || failure || closed || !turnId) throw new AppError('当前任务已经结束，请正常发送消息。', {code:'NO_ACTIVE_TURN',statusCode:409});
             return request('turn/steer', { threadId, expectedTurnId: turnId, input });
         });
+        if (group) {
+            const steer=activeTurns.get(options.sessionId);
+            group.job.soft=()=>steer([{type:'text',text:'[BigaCli] Group paused. Finish only the smallest safe operation, save a checkpoint and stop. No new tasks or handoffs.'}]);
+            if(group.job.stopping)group.job.soft().catch(()=>{group.job.noticeFailed=true});
+        }
         while (true) {
             if (failure) throw failure;
             if (queue.length) { yield queue.shift(); continue; }

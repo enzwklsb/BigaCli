@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<script src="/i18n.js?v=20261009-preview-limit"></script>
+<script src="/i18n.js?v=room-1226"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Codex</title>
 <style>
@@ -1055,20 +1055,38 @@ html, body { background: var(--bg); color: var(--text); }
 @keyframes overlayFade { from { opacity:0; } to { opacity:1; } }
 @keyframes overlayFadeOut { from { opacity:1; } to { opacity:0; } }
 
+#groupEditor { top:var(--ios-keyboard-viewport-top,0px); }
+.ios-keyboard #groupRoom #groupText { max-height:min(30dvh,max(44px,calc(var(--app-height) - 300px))); }
+.ios-keyboard #groupRoom :is(#groupRecipients,#groupStatus) { max-height:36px; overflow:auto; }
+.ios-keyboard #groupRoom #groupSuggestions { min-height:44px; }
+.ios-short-keyboard #groupComposer { padding-block:4px; }
+.ios-short-keyboard #groupComposer .inputShell { display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; }
+.ios-short-keyboard #groupComposer .composerStatus { padding:0; }
+.ios-short-keyboard #groupComposer #groupText { min-width:0; min-height:44px; max-height:max(44px,calc(var(--app-height) * .25)); }
+.ios-short-keyboard #groupRoom #groupLog { padding-block:0; }
+.ios-short-keyboard #groupRoom #groupSuggestions { flex:none; max-height:max(44px,calc(var(--app-height) * .28)); }
+.ios-short-keyboard #groupRoom #groupStatus { display:none; }
+.ios-short-keyboard #groupRoom header { padding-block:0; min-height:44px; }
+.ios-short-keyboard #groupRoom:has(#groupSuggestions:not([hidden])) header { display:none; }
+.ios-short-keyboard #groupEditor { padding:4px; }
+.ios-short-keyboard #groupEditor .usageModal { padding:8px; gap:4px; max-height:100%; }
+.ios-short-keyboard #groupFields textarea { height:max(44px,calc(var(--app-height) - 110px)); }
+
 /* Shared markup and behavior; desktop geometry follows the mobile base rules. */
 @media (min-width: 900px) {
   :root { --desktop-sidebar-width:280px; --reading-width:860px; }
-  .app { margin-left:var(--desktop-sidebar-width); width:calc(100% - var(--desktop-sidebar-width)); --reading-gutter:max(24px,calc((100% - var(--reading-width)) / 2)); }
+  .app, #groupRoom { margin-left:var(--desktop-sidebar-width); width:calc(100% - var(--desktop-sidebar-width)); --reading-gutter:max(24px,calc((100% - var(--reading-width)) / 2)); }
   #drawer, #drawer.hidden { width:var(--desktop-sidebar-width); transform:none; visibility:visible; pointer-events:auto; border-right:1px solid var(--border-subtle); box-shadow:none; }
-  #menuBtn, #closeDrawer, #scrim { display:none !important; }
+  #menuBtn, #groupBack, #closeDrawer, #scrim { display:none !important; }
   .mainhead { min-height:54px; padding:8px 24px; }
   .headTitle, .bubble, #input, .pickerPanel select { font-size:15px; }
-  .chat { padding:24px var(--reading-gutter); }
+  .chat, #groupRoom #groupLog { padding:24px var(--reading-gutter); }
   .composer { padding:0 var(--reading-gutter) calc(20px + env(safe-area-inset-bottom)); }
   .user .bubble { max-width:80%; }
   .composer .iconEntry, .composer .picker > summary, .composer .send { height:40px; }
   .composer .modelPicker { flex:0 1 200px; }
-  #input { max-height:35dvh; }
+  #groupRoom #groupText { display:block; min-height:56px; padding:2px 0 10px; resize:none; font-size:var(--body-font-size); line-height:1.5; }
+  #input, #groupRoom #groupText { max-height:35dvh; }
   .settingsPane { align-items:center; justify-content:center; }
   .settingsCard { border:1px solid var(--border-subtle); border-radius:20px; width:520px; }
 }
@@ -1372,7 +1390,7 @@ button,[role="button"],.picker > summary { border-radius:var(--button-radius)!im
 #quotaSwitchAccount svg { width:18px; height:18px; }
 </style>
 <div class="app">
-  <div class="mainhead"><button id="menuBtn" class="menuBtn" aria-label="打开工作区" data-i18n-aria-label="打开工作区"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button><div class="headText"><div id="headTitle" class="headTitle">Codex</div></div><button id="conversationFilesBtn" aria-label="当前对话文件" title="当前对话文件" data-i18n-title="当前对话文件" data-i18n-aria-label="当前对话文件"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg></button><button id="remoteDesktopButton" hidden type="button" aria-label="电脑桌面" title="电脑桌面" data-i18n-title="电脑桌面" data-i18n-aria-label="电脑桌面"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5M8 21h8"/></svg></button></div>
+  <div class="mainhead"><button id="menuBtn" class="menuBtn" aria-label="打开工作区" data-i18n-aria-label="打开工作区"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button><div class="headText"><div id="headTitle" class="headTitle">Codex</div></div><button id="conversationFilesBtn" aria-label="当前对话文件" title="当前对话文件" data-i18n-title="当前对话文件" data-i18n-aria-label="当前对话文件"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h6"/></svg></button><button id="remoteDesktopButton" hidden type="button" aria-label="电脑桌面" title="电脑桌面" data-i18n-title="电脑桌面" data-i18n-aria-label="电脑桌面"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5M8 21h8"/></svg></button></div>
   <div id="permissionArea"></div>
   <div id="chat" class="chat"><div class="small"><p data-i18n="选择或新建对话，开始使用 Codex。">选择或新建对话，开始使用 Codex。</p><button id="initialAccounts" data-i18n="Codex 账号">Codex 账号</button> <button id="initialWorkspace" data-i18n="选择或新建对话">选择或新建对话</button></div></div>
 
@@ -1437,7 +1455,7 @@ button,[role="button"],.picker > summary { border-radius:var(--button-radius)!im
   <div id="sidebarSearchResults" class="sidebarSearchResults hidden" aria-label="搜索结果" data-i18n-aria-label="搜索结果"></div>
   <div id="drawerMain" class="drawerBody">
     <section class="sidebarSection treeSection">
-      <div class="sectionHead"><span class="sectionTitle"><span data-i18n="项目工作树">项目工作树</span></span><button id="newWorkspace" class="workspaceAction"><span data-i18n="＋ 新建">＋ 新建</span></button></div>
+      <div class="sectionHead"><span class="sectionTitle"><span data-i18n="任务">任务</span></span><button id="newWorkspace" class="workspaceAction" aria-label="新建" data-i18n-aria-label="新建"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/> </svg></button></div>
       <div id="projectTree" class="sidebarScroll"><div class="small"><span data-i18n="加载中…">加载中…</span></div></div>
     </section>
     <div class="sidebarDivider" aria-hidden="true"></div>
@@ -1884,6 +1902,38 @@ async function api(path,opts={}){
   const text=await r.text();let data;try{data=JSON.parse(text)}catch{data=text}
   if(!r.ok){const message=typeof data==='string'?data:data?.error?.message||data?.message||data?.error;const error=new Error(`HTTP ${r.status}\n${typeof message==='string'?BigaI18n.error(message):JSON.stringify(data,null,2)}`);error.code=data?.error?.code||data?.code;error.status=r.status;throw error;}
   return data;
+}
+// Multipart uploads share progress and stall detection.
+function uploadForm(path,form,onProgress){
+  return new Promise((resolve,reject)=>{
+    const request=new XMLHttpRequest();
+    let timer;
+    const resetTimer=()=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>{
+        reject(new Error(BigaI18n.t('上传长时间没有进展，请重试')));
+        request.abort();
+      },90000);
+    };
+    request.open('POST',base()+path);
+    headers().forEach((value,name)=>request.setRequestHeader(name,value));
+    request.upload.onprogress=event=>{
+      resetTimer();
+      if(event.lengthComputable)onProgress?.(event.loaded/event.total);
+    };
+    request.upload.onload=()=>{resetTimer();onProgress?.(1)};
+    request.onload=()=>{
+      let data;
+      try{data=JSON.parse(request.responseText)}catch{data=request.responseText}
+      if(request.status>=200&&request.status<300){resolve(data);return}
+      const message=data?.error?.message||data?.message||data?.error;
+      reject(new Error('HTTP '+request.status+(typeof message==='string'?'\n'+BigaI18n.error(message):'')));
+    };
+    request.onerror=()=>reject(new Error(BigaI18n.t('上传连接中断，请重试')));
+    request.onloadend=()=>clearTimeout(timer);
+    resetTimer();
+    request.send(form);
+  });
 }
 function isTemporaryRequestError(error){return error instanceof TypeError||error.name==='TimeoutError'||[408,429,500,502,503,504].includes(error.status)}
 // Only repeat reads used by account/model setup; never repeat a login or message POST.
@@ -2922,10 +2972,11 @@ const sidebarMoreIcon="<svg viewBox=\"0 0 24 24\"><path d=\"M6 12a2 2 0 11-4 0 2
 const sidebarFolderIcon="<div class=\"icon-folder-wrapper\">\n            <svg class=\"folder-closed\" viewBox=\"0 0 24 24\"><path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"></path></svg>\n            <svg class=\"folder-open\" viewBox=\"0 0 24 24\"><path d=\"M5 19l2.757-7.351A1 1 0 0 1 8.693 11H21a1 1 0 0 1 .956 1.292l-2 7A1 1 0 0 1 19 20H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4l2 3h9a1 1 0 0 1 1 1v2\"></path></svg>\n          </div>";
 function renderRecentChats(){
   const box=$('recentChats');box.replaceChildren();
-  const rows=allRecent.slice().sort((a,b)=>timeOfSession(b)-timeOfSession(a));
+  const rows=allRecent.concat(window.BigaGroups?.recent()||[]).sort((a,b)=>timeOfSession(b)-timeOfSession(a));
   if(!rows.length){box.innerHTML=("<div class=\"small\" style=\"padding:6px 16px\">"+BigaI18n.t("暂无最近对话")+"</div>");return}
   rows.forEach(s=>{
-    const item=document.createElement('div');item.className='recent-item'+(sessionId(currentSession)===sessionId(s)?' active':'');
+    if(s.group){box.appendChild(BigaGroups.recentRow(s.group));return}
+    const item=document.createElement('div');item.className='recent-item'+(!window.BigaGroups?.active&&sessionId(currentSession)===sessionId(s)?' active':'');
     const p=allProjects.find(x=>projectId(x)===sessionProjectId(s));
     item.innerHTML=("<button class=\"recent-main\"><span class=\"truncate recent-title\">"+(sidebarLabel(shortSessionTitle(recentTitle(s))))+"</span><span class=\"recent-sub\">"+(sidebarLabel(s.__projectName||projectName(p)||''))+" • "+(esc(formatRecentTime(s)))+"</span></button><button class=\"icon-more-btn\" aria-label=\""+BigaI18n.t("对话选项",sidebarLabel(shortSessionTitle(recentTitle(s))),sidebarLabel(s.__projectName||projectName(p)||''),esc(formatRecentTime(s)),sidebarMoreIcon)+"\">"+(sidebarMoreIcon)+"</button>");
     item.querySelector('.recent-main').onclick=()=>openRecentSession(s);
@@ -2997,7 +3048,7 @@ function openSidebarMenu(box,trigger){
     const key=button.querySelector('[data-i18n]')?.dataset.i18n;
     const label=key?BigaI18n.t(key):button.textContent;
     const kind=({renameSessionBtn:'rename',copySessionIdBtn:'copy',archiveSessionBtn:'archive',deleteSessionBtn:'delete'})[button.id]||(label.includes(BigaI18n.t("重命名"))?'rename':label.includes(BigaI18n.t("复制"))?'copy':label.includes(BigaI18n.t("归档"))?'archive':label.includes(BigaI18n.t("删除"))?'delete':'other');
-    button.innerHTML='<svg class="sidebarMenuIcon" viewBox="0 0 24 24"><path d="'+paths[kind]+'"/></svg><span'+(key?' data-i18n="'+esc(key)+'"':'')+'>'+esc(label)+'</span>';
+    button.innerHTML='<svg class="sidebarMenuIcon" viewBox="0 0 24 24"><path d="'+(button.dataset.icon||paths[kind])+'"/></svg><span'+(key?' data-i18n="'+esc(key)+'"':'')+'>'+esc(label)+'</span>';
     if(kind==='archive'){const divider=document.createElement('div');divider.className='sidebarMenuDivider';button.before(divider)}
   }
   setOverlay(box,true);positionSidebarMenu(box);
@@ -3061,6 +3112,7 @@ function renderProjectTree(){
     const id=projectId(p),open=expandedProjects.has(id),sessions=sessionsForProject(p).slice().sort((a,b)=>timeOfSession(b)-timeOfSession(a));
     const group=document.createElement('div');
     group.dataset.projectId=id;
+    group.dataset.updated=sessions.length?timeOfSession(sessions[0]):0;
     group.innerHTML=("<div class=\"row-item"+(open?' open':'')+"\"><button class=\"item-left\" aria-expanded=\""+(open)+"\" title=\""+(esc(projectPath(p)))+"\">"+(sidebarFolderIcon)+"<span class=\"truncate\">"+(sidebarLabel(projectName(p)))+"</span></button><button class=\"icon-more-btn\" aria-label=\""+BigaI18n.t("工作树选项",open?' open':'',open,esc(projectPath(p)),sidebarFolderIcon,sidebarLabel(projectName(p)),sidebarMoreIcon,open?' open':'')+"\">"+(sidebarMoreIcon)+"</button></div><div class=\"tree-branch-container"+(open?' open':'')+"\"><div class=\"tree-branch-inner\"><div class=\"tree-branch\"></div></div></div>");
     const row=group.querySelector('.row-item'),branch=group.querySelector('.tree-branch-container'),children=group.querySelector('.tree-branch');
     branch.inert=!open;
@@ -3079,7 +3131,8 @@ function renderProjectTree(){
     });
     tree.appendChild(group);
   });
-  if(!tree.children.length)tree.innerHTML=("<p class=\"small\" style=\"padding:6px 16px\">"+BigaI18n.t("暂无项目工作树")+"</p>");
+  window.BigaGroups?.render(tree);
+  if(!tree.children.length)tree.innerHTML=("<p class=\"small\" style=\"padding:6px 16px\">"+BigaI18n.t("暂无任务")+"</p>");
   renderRecentChats();
 }
 async function loadProjects(){
@@ -3092,6 +3145,7 @@ async function loadProjects(){
     allProjects=Array.isArray(x)?x:(x?.projects||[]);
     allRecent=[];allProjects.forEach(p=>(Array.isArray(p.sessions)?p.sessions:[]).forEach(s=>allRecent.push({...s,__projectId:projectId(p),__projectName:projectName(p)})));allRecent.sort((a,b)=>timeOfSession(b)-timeOfSession(a));
     renderProjectTree();
+    window.BigaGroups?.refresh();
     setStatus(BigaI18n.t("项目 {0} 个",allProjects.length),'ok');
   }catch(e){
     $('projectTree').textContent=BigaI18n.t("读取工作区失败，请点击刷新重试。");
@@ -3197,6 +3251,7 @@ $('archiveSessionBtn').onclick=()=>confirmSidebarAction($('sessionActionBox'),Bi
 $('deleteSessionBtn').onclick=()=>confirmSidebarAction($('sessionActionBox'),BigaI18n.t("确认删除该对话？"),BigaI18n.t("将永久删除对话记录，此操作不可撤销。"),()=>mutateSession('delete'));
 $('sessionActionBox').onclick=e=>{if(e.target===$('sessionActionBox'))closeSessionActions()};
 async function createConversation(project){
+  window.BigaGroups?.leave();
   if(!project)return;
   saveComposerDraft();
   const draft={provider:'codex',title:BigaI18n.t("新对话"),__projectId:projectId(project),__draft:true};
@@ -3243,7 +3298,7 @@ async function materializeConversation(draft,initialMessage){
   $('headTitle').textContent=recentTitle(draft);subscribeCurrent();
   loadProjects();return true;
 }
-async function openRecentSession(s,searchTarget=null){saveComposerDraft();history.replaceState(history.state,'','/session/'+encodeURIComponent(sessionId(s))+location.search);currentSession=s;restoreComposerDraft(s);currentProvider=sessionProvider(s);const pid=sessionProjectId(s);if(pid){currentProject=allProjects.find(p=>projectId(p)===pid)||s.project||currentProject;expandedProjects.add(pid)}$('headTitle').textContent=recentTitle(s);setComposerEnabled(false);hideProviderGate();lastSeq.set(sessionId(s),0);closeDrawer();renderProjectTree();await Promise.all([loadHistory(searchTarget),loadProviderControls(),loadCodexAccounts()]);await checkCurrentProviderAuth({showGuide:true});subscribeCurrent()}
+async function openRecentSession(s,searchTarget=null){window.BigaGroups?.leave();saveComposerDraft();history.replaceState(history.state,'','/session/'+encodeURIComponent(sessionId(s))+location.search);currentSession=s;restoreComposerDraft(s);currentProvider=sessionProvider(s);const pid=sessionProjectId(s);if(pid){currentProject=allProjects.find(p=>projectId(p)===pid)||s.project||currentProject;expandedProjects.add(pid)}$('headTitle').textContent=recentTitle(s);setComposerEnabled(false);hideProviderGate();lastSeq.set(sessionId(s),0);closeDrawer();renderProjectTree();await Promise.all([loadHistory(searchTarget),loadProviderControls(),loadCodexAccounts()]);await checkCurrentProviderAuth({showGuide:true});subscribeCurrent()}
 function disableControls(){
   ['input','sendBtn','modelSelect','effortSelect','permissionSelect'].forEach(id=>$(id).disabled=true)
 }
@@ -3481,6 +3536,7 @@ async function changeEffort(){
 function changePermission(){
   currentPermission=$('permissionSelect').value;const sid=sessionId(currentSession);
   localStorage.setItem(`permissionMode-${sid}`,currentPermission);localStorage.setItem(`permissionMode-last-${currentProvider}`,currentPermission);
+  if(sid&&currentProvider==='codex')window.BigaGroups?.permissionChanged(sid);
   setStatus(BigaI18n.t("权限模式已切换"),'ok')
 }
 
@@ -3536,7 +3592,19 @@ function sendWs(obj){if(!ws||ws.readyState!==1){return false}ws.send(JSON.string
 let pendingChatSend=null;
 function sendChatAccepted(message){return new Promise((resolve,reject)=>{const socket=ws;const finish=(error)=>{clearTimeout(timer);socket?.removeEventListener('close',closed);pendingChatSend=null;error?reject(error):resolve()};const closed=()=>finish(Error(BigaI18n.t('消息尚未发送，请稍后重试')));const timer=setTimeout(closed,30000);pendingChatSend={sessionId:message.sessionId,finish};socket?.addEventListener('close',closed,{once:true});if(!sendWs(message))closed()})}
 function subscribeCurrent(){if(sessionId(currentSession)&&ws?.readyState===1){const sid=sessionId(currentSession);sendWs({type:'chat.subscribe',sessions:[{sessionId:sid,lastSeq:lastSeq.get(sid)||0,runStartedAt:lastRunStartedAt.get(sid)}]})}}
+let groupWorkActive=false;
 function setProcessing(on,text='Thinking'){
+  if(!on)groupWorkActive=false;
+  let groupNote=$('groupWorkNotice');
+  if(groupWorkActive){
+    if(!groupNote){
+      groupNote=document.createElement('div');groupNote.id='groupWorkNotice';groupNote.className='systemNote';
+      groupNote.textContent=BigaI18n.t('正在参与群聊，私聊消息可排队发送。');
+      $('chat').after(groupNote);
+    }
+    processing=true;syncSendButton();return;
+  }
+  groupNote?.remove();
   text=BigaI18n.t(text);
   const changed=processing!==on;
   if(changed){clearTimeout(processActivityTimer);processActivityTimer=null;if(on)lastVisibleStreamAt=0;}
@@ -3589,6 +3657,7 @@ function handleEvent(m,bypassFinalGate=false){
     lastRunStartedAt.set(sid,m.runStartedAt);
     if(eventKind==='chat_run_started'||m.isProcessing)activityStartedAt=m.runStartedAt;
   }
+  if(eventKind==='chat_run_started'||eventKind==='chat_subscribed')groupWorkActive=!!m.isGroupTurn;
   if(eventKind==='chat_run_started'){setProcessing(true,'Thinking');if(m.detached){subscribeCurrent();loadCodexAccounts()}return;}
   if(!bypassFinalGate){
     if(eventKind==='final_answer_start'){beginFinalReplyGate(m.itemId);return}
@@ -3858,7 +3927,7 @@ function prepareAttachment(file){
   if(attachmentUploads.has(file))return attachmentUploads.get(file).promise;
   const state={status:'uploading'},draftKey=composerDraftKey,draftFiles=pendingFiles;attachmentUploads.set(file,state);
   const form=new FormData();form.append('files',file);
-  state.promise=api('/api/assets/files',{method:'POST',body:form}).then(result=>{const attachments=unwrap(result).attachments;if(!attachments?.length)throw new Error(BigaI18n.t("附件上传未完成"));state.status='ready';state.attachment=attachments[0];saveAttachmentDraft(draftKey,draftFiles);return state.attachment}).catch(error=>{state.status='error';state.error=error;return null}).finally(()=>renderPendingFiles());
+  state.promise=uploadForm('/api/assets/files',form).then(result=>{const attachments=unwrap(result).attachments;if(!attachments?.length)throw new Error(BigaI18n.t("附件上传未完成"));state.status='ready';state.attachment=attachments[0];saveAttachmentDraft(draftKey,draftFiles);return state.attachment}).catch(error=>{state.status='error';state.error=error;return null}).finally(()=>renderPendingFiles());
   return state.promise;
 }
 $('input').addEventListener('paste',e=>{
@@ -3944,7 +4013,7 @@ function syncSendButton(){
 }
 function closeSendMenu(){const p=$('sendMenu');if(p&&!p.classList.contains('hidden')){p.classList.add('hidden');p.popupAnimation?.cancel();setPopupShade(p,false);}}
 function positionSendMenu(){const p=$('sendMenu'),r=$('sendBtn').getBoundingClientRect();p.style.left=Math.max(12,r.right-p.offsetWidth)+'px';p.style.top=Math.max(12,r.top-p.offsetHeight-8)+'px';p.style.transformOrigin='right bottom';}
-function openSendMenu(){$('input').blur();closeComposerPickers();const p=$('sendMenu');p.classList.remove('hidden');$('steerSend').disabled=currentProvider!=='codex'||recoveryLocked();positionSendMenu();animatePopup(p,true);}
+function openSendMenu(){$('input').blur();closeComposerPickers();const p=$('sendMenu');p.classList.remove('hidden');$('steerSend').disabled=groupWorkActive||currentProvider!=='codex'||recoveryLocked();positionSendMenu();animatePopup(p,true);}
 function composerSend(){if(processing||recoveryLocked()){if($('input').value.trim()||pendingFiles.length)openSendMenu();else if(processing)stopChat();}else sendChat();}
 $('queueSend').onclick=()=>{$('input').blur();closeSendMenu();sendChat('queue');};
 $('steerSend').onclick=()=>{$('input').blur();closeSendMenu();sendChat('steer');};
@@ -4056,7 +4125,7 @@ function revealCurrentWorkspace(){
   const headTop=group.getBoundingClientRect().top;
   if(rect.bottom-head.top<tree.clientHeight&&headTop<bounds.top)tree.scrollTop+=headTop-bounds.top-8;
 }
-function openDrawer(){$('drawer').classList.remove('hidden');if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();updateAppHeight();setOverlay($('scrim'),true);requestAnimationFrame(revealCurrentWorkspace)}function closeDrawer(){closeProfileMenu();$('drawer').classList.add('hidden');setOverlay($('scrim'),false);setOverlay($('settingsPane'),false)}
+function openDrawer(){window.BigaGroups?.refresh();$('drawer').classList.remove('hidden');if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();updateAppHeight();setOverlay($('scrim'),true);requestAnimationFrame(revealCurrentWorkspace)}function closeDrawer(){closeProfileMenu();$('drawer').classList.add('hidden');setOverlay($('scrim'),false);setOverlay($('settingsPane'),false)}
 function dismissAuthPopup(){
   if(authPopupDismissed)return;
   authPopupDismissed=true;
@@ -4376,7 +4445,9 @@ function updateAppHeight(){
   rootStyle.setProperty('--app-height',height+'px');
   if(iosViewport){
     const fullHeight=Math.max(innerHeight,drawerViewportWidth===innerWidth?drawerFullHeight:0);
-    const keyboardOpen=document.activeElement===$('input')&&viewport?.scale===1&&fullHeight-height>80;
+    const keyboardOpen=document.activeElement?.matches('#input,#groupText,#groupFields input,#groupFields textarea')&&viewport?.scale===1&&fullHeight-height>80;
+    document.documentElement.classList.toggle('ios-keyboard',!!keyboardOpen);
+    document.documentElement.classList.toggle('ios-short-keyboard',keyboardOpen&&height<320);
     rootStyle.setProperty('--ios-keyboard-viewport-top',(keyboardOpen?Math.max(0,viewport.offsetTop):0)+'px');
   }
   // An open mobile drawer keeps its geometry while the keyboard covers its bottom.
@@ -4422,7 +4493,8 @@ async function restoreCurrentConversation(){
 }
 connectWs();loadProjects().then(restoreCurrentConversation);
 </script>
-<script type="module" src="/remote-desktop.js?v=20261009-desktop-status"></script>
+<script type="module" src="/remote-desktop.js?v=keyboard-20270102"></script>
+<script src="/groups.js?v=room-1226"></script>
 </body>
 </html>
 
@@ -4546,4 +4618,16 @@ connectWs();loadProjects().then(restoreCurrentConversation);
 #attachmentList :is(.conversationFile,.removeAttachment) {border-radius:var(--radius)!important;}
 #attachmentList {padding-top:0;align-items:flex-start;}
 .msg.user .sentAttachments .conversationFile {border-radius:var(--radius)!important;}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) {color:var(--text);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .settingsCard {background:var(--panel);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) :is(.settingsHeader strong,#accountsPanel .sectionTitle,#codexAddAccount,#accountsPanel>.accountAutoRow) {color:var(--text);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) :is(.settingsTabs,.accountRow .accountPlan,.accountLimitBar) {background:var(--border-subtle);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) :is(.settingsTabs button,.accountRow .accountPlan,.accountRemove) {color:var(--muted);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .settingsTabs button[aria-selected="true"] {background:var(--panel);color:var(--text);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .accountRow {background:transparent;}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .accountRow:hover {background:var(--hover-bg);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .accountRow.current {background:var(--selection-bg);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .accountLimitBar i {background:var(--muted);}
+[data-theme="dark"] :is(#settingsPane,#accountSwitchPane) .settingsDivider {border-color:var(--border-subtle);}
+[data-theme="dark"] .accountConfirm {background:var(--panel);color:var(--text);border-color:var(--border-subtle);}
 </style>

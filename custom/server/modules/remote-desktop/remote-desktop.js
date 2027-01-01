@@ -28,7 +28,8 @@ export async function desktopStatus(){
   checking=(async()=>{
     // A small built-in process query, only while a web page polls; no resident helper.
     const {stdout}=await run('tasklist.exe',['/FI','IMAGENAME eq consent.exe','/FO','CSV','/NH'],{windowsHide:true,timeout:5000});
-    cached={supported:true,installed:!!config(),needsAttention:/"consent\.exe"/i.test(stdout)};
+    const attentionIds=Array.from(stdout.matchAll(/"consent\.exe","(\d+)"/gi),match=>match[1]);
+    cached={supported:true,installed:!!config(),needsAttention:attentionIds.length>0,attentionIds};
     checkedAt=Date.now();return {...cached,operation,error:lastError};
   })().finally(()=>{checking=null});
   return checking;

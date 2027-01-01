@@ -3,6 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
+import { privateTranscriptFilter } from '../../bigacli/group-transcript.js';
 import { readCodexTranscriptLines } from './codex-transcript.service.js';
 import { spawn } from 'cross-spawn';
 import { rgPath } from '@vscode/ripgrep';
@@ -752,6 +753,7 @@ function isVisibleCodexUserMessage(payload) {
     return typeof payload.message === 'string' && payload.message.trim().length > 0;
 }
 async function parseCodexSessionMatches(session, runtime) {
+    const visibleInPrivate = privateTranscriptFilter();
     const matches = [];
     let latestUserMessageText = null;
     const seenMessageFingerprints = new Set();
@@ -770,6 +772,7 @@ async function parseCodexSessionMatches(session, runtime) {
             catch {
                 continue;
             }
+            if (!visibleInPrivate(entry)) continue;
             let text = null;
             let role = null;
             if (entry.type === 'event_msg' && isVisibleCodexUserMessage(entry.payload)) {

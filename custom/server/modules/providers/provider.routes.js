@@ -4,6 +4,7 @@ import { steerCodexTurn } from './services/codex-stream.service.js';
 import { filterAttachmentsToUploadStore } from '../websocket/services/chat-websocket.service.js';
 import { appendFilesInputTag, buildCodexInputItems, isImageAttachmentDescriptor, normalizeAttachmentDescriptors } from '../../shared/image-attachments.js';
 import { readConversationStatus } from '../bigacli/conversation-status.service.js';
+import groupRoutes from '../bigacli/groups.routes.js';
 import bigaWorkspaceRoutes from '../bigacli/workspaces.routes.js';
 import { getAccountNotes, mergeAccountNotes } from '../bigacli/preferences.service.js';
 import { providerAuthService } from '../../modules/providers/services/provider-auth.service.js';
@@ -34,6 +35,7 @@ router.post('/codex/sessions/:sessionId/steer', asyncHandler(async (req, res) =>
     if (!text && !attachments.length) throw new AppError('请输入引导消息。', { code: 'CONTENT_REQUIRED', statusCode: 400 });
     const run = chatRunRegistry.getRun(sessionId);
     if (run?.status !== 'running') throw new AppError('当前任务已经结束，请正常发送消息。', { code: 'NO_ACTIVE_TURN', statusCode: 409 });
+    if (run.isGroupTurn) throw new AppError('群聊任务执行中，请将私聊消息加入队列。', {code:'GROUP_TURN_ACTIVE',statusCode:409});
     const completeQueueSend = prepareQueueSend(sessionDraftsDb, req.user?.id ?? req.user?.userId, sessionId, req.body?.queueItem);
     const prompt = appendFilesInputTag(text, attachments.filter(a => !isImageAttachmentDescriptor(a)));
     const input = buildCodexInputItems(prompt, attachments.filter(isImageAttachmentDescriptor), session.project_path)
@@ -46,6 +48,7 @@ router.post('/codex/sessions/:sessionId/steer', asyncHandler(async (req, res) =>
 router.get('/codex/sessions/:sessionId/status', asyncHandler(async (req, res) => {
     res.json(createApiSuccessResponse(await readConversationStatus(String(req.params.sessionId))));
 }));
+router.use('/biga/groups', groupRoutes);
 router.use('/biga', bigaWorkspaceRoutes);
 
 router.get('/codex/rate-limits', asyncHandler(async (req, res) => {
